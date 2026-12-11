@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="app_name">Basic-Video-Chat-Graceful-Teardown</string>
+    <string name="title_call">Call</string>
+    <string name="title_debug_log">Debug Log</string>
+
+    <string name="room_name_hint">Room name</string>
+    <string name="user_name_hint">User name</string>
+    <string name="default_room_name">demo-room</string>
+    <string name="default_user_name">demo-user</string>
+
+    <string name="join">Join</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="camera_on">Camera On</string>
+    <string name="camera_off">Camera Off</string>
+    <string name="end_call">End Call</string>
+    <string name="view_debug_log">Debug Log</string>
+    <string name="clear_log">Clear Log</string>
+
+    <string name="settings_title">Demo settings</string>
+    <string name="label_fix_enabled">Fix enabled (disconnect on task removed)</string>
+    <string name="label_disconnect_on_destroy">Disconnect in onDestroy() (gated)</string>
+    <string name="label_foreground_service">Run cleanup as foreground service</string>
+
+    <string name="debug_log_instructions">Lifecycle and disconnect events, also written to Logcat under tag CLEANUP (adb logcat -s CLEANUP) and persisted to a file so they survive a process death, e.g. right after swiping the app away.</string>
+
+    <string name="cleanup_notification_title">Call cleanup active</string>
+    <string name="cleanup_notification_text">Keeping the call cleanup service alive for this demo.</string>
+
+</resources>
