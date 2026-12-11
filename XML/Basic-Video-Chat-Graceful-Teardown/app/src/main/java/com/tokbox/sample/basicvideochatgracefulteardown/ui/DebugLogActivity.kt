@@ -7,14 +7,12 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.tokbox.sample.basicvideochatgracefulteardown.R
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.CleanupLogger
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleLogger
 
 /**
- * Debug panel (section 8.2 #3 in the brief): shows the persisted log from
- * whatever the previous process run logged (useful right after a swipe test,
- * since the process that logged `onTaskRemoved` is gone by the time you can
- * look at the screen again), followed by whatever this run has logged so
- * far, and keeps appending live.
+ * Shows the persisted log from the previous process run (useful right after a swipe
+ * test, since that process is gone by the time this screen opens), followed by the
+ * current run's log, and keeps appending live.
  */
 class DebugLogActivity : AppCompatActivity() {
 
@@ -35,24 +33,24 @@ class DebugLogActivity : AppCompatActivity() {
         reloadLog()
 
         findViewById<Button>(R.id.clear_log_button).setOnClickListener {
-            CleanupLogger.clearPersistedLog(this)
+            LifecycleLogger.clearPersistedLog(this)
             logTextView.text = ""
         }
     }
 
     override fun onStart() {
         super.onStart()
-        CleanupLogger.addListener(liveListener)
+        LifecycleLogger.addListener(liveListener)
     }
 
     override fun onStop() {
-        CleanupLogger.removeListener(liveListener)
+        LifecycleLogger.removeListener(liveListener)
         super.onStop()
     }
 
     private fun reloadLog() {
-        val persisted = CleanupLogger.readPersistedLog(this)
-        val live = CleanupLogger.snapshot()
+        val persisted = LifecycleLogger.readPersistedLog(this)
+        val live = LifecycleLogger.snapshot()
         logTextView.text = (persisted + live).distinct().joinToString("\n")
         scrollToBottom()
     }

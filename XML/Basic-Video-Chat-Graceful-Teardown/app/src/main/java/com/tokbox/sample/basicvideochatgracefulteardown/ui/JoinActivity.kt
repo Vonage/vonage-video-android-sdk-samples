@@ -12,11 +12,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.tokbox.sample.basicvideochatgracefulteardown.R
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.CleanupSettings
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleSettings
 
 /**
  * Join screen: room/user name, Join button, and the demo switches from
- * [CleanupSettings] used to reproduce the bug or demonstrate the fix.
+ * [LifecycleSettings] for comparing the `onDestroy()` path and the foreground-service
+ * mode. `onTaskRemoved()` always disconnects and isn't one of these switches.
  */
 class JoinActivity : AppCompatActivity() {
 
@@ -32,16 +33,15 @@ class JoinActivity : AppCompatActivity() {
         roomNameInput.setText(getString(R.string.default_room_name))
         userNameInput.setText(getString(R.string.default_user_name))
 
-        bindSwitch(R.id.switch_fix_enabled, CleanupSettings::isFixEnabled, CleanupSettings::setFixEnabled)
         bindSwitch(
             R.id.switch_disconnect_on_destroy,
-            CleanupSettings::isDisconnectOnDestroyEnabled,
-            CleanupSettings::setDisconnectOnDestroyEnabled
+            LifecycleSettings::isDisconnectOnDestroyEnabled,
+            LifecycleSettings::setDisconnectOnDestroyEnabled
         )
         bindSwitch(
             R.id.switch_foreground_service,
-            CleanupSettings::isForegroundServiceEnabled,
-            CleanupSettings::setForegroundServiceEnabled
+            LifecycleSettings::isForegroundServiceEnabled,
+            LifecycleSettings::setForegroundServiceEnabled
         )
 
         findViewById<Button>(R.id.join_button).setOnClickListener { requestPermissionsThenJoin() }

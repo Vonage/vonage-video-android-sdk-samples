@@ -32,13 +32,7 @@
             </intent-filter>
         </activity>
 
-        <!--
-            Deliberately NOT locked to a single orientation, so rotation
-            during a call can be exercised to prove that a configuration
-            change alone must never trigger a disconnect (see
-            CallActivity#onDestroy and the isFinishing /
-            isChangingConfigurations gate).
-        -->
+        <!-- Not locked to one orientation: rotation during a call must not disconnect it. -->
         <activity
             android:name=".ui.CallActivity"
             android:label="@string/title_call"
@@ -50,29 +44,20 @@
             android:exported="false" />
 
         <!--
-            In a production SDK this Service would be declared in the SDK's
-            own manifest and merged into the integrator's app automatically,
-            so no integrator code is required for the default path. It is
-            declared here, in the app, only because this sample has no
-            separate SDK module to merge it from.
-
-            android:stopWithTask="false" is the documented default, but it is
-            set explicitly so the intent is visible and any OEM/manifest
-            merge surprise is easy to spot.
-
-            foregroundServiceType="specialUse" is only exercised when the
-            "Run cleanup as foreground service" demo switch is on; see
-            SessionCleanupService for the Android 14 declaration this type
-            requires.
+            foregroundServiceType="specialUse" only applies when "Run lifecycle service as
+            foreground service" is enabled on the Join screen; see SessionLifecycleService.
+            specialUse (not camera/microphone/mediaPlayback/etc.) because this service does
+            not itself do camera/mic/media work - it only needs a brief priority boost to
+            survive long enough for onTaskRemoved() to finish session.disconnect().
         -->
         <service
-            android:name=".cleanup.SessionCleanupService"
+            android:name=".lifecycle.SessionLifecycleService"
             android:exported="false"
             android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="call-cleanup-on-task-removed" />
+                android:value="session-lifecycle-on-task-removed" />
         </service>
 
     </application>

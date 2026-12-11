@@ -14,9 +14,9 @@ import com.tokbox.sample.basicvideochatgracefulteardown.ConnectionState
 import com.tokbox.sample.basicvideochatgracefulteardown.OpenTokConfig
 import com.tokbox.sample.basicvideochatgracefulteardown.R
 import com.tokbox.sample.basicvideochatgracefulteardown.ServerConfig
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.CleanupLogger
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.CleanupSettings
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.DisconnectReason
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleLogger
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleSettings
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.DisconnectReason
 import com.tokbox.sample.basicvideochatgracefulteardown.network.APIService
 import com.tokbox.sample.basicvideochatgracefulteardown.network.GetSessionResponse
 import okhttp3.OkHttpClient
@@ -28,12 +28,9 @@ import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 
 /**
- * Call screen. Owns no session state itself: it only asks [CallSessionHolder]
- * to connect/disconnect and renders whatever the holder reports.
- *
- * Every lifecycle callback is logged with `isFinishing` /
- * `isChangingConfigurations`, which is the information needed to verify
- * behavior across rotation and "Don't keep activities" scenarios.
+ * Call screen. Delegates session state to [CallSessionHolder] and renders what it
+ * reports. Lifecycle callbacks log `isFinishing` / `isChangingConfigurations` to
+ * verify behavior across rotation and "Don't keep activities".
  */
 class CallActivity : AppCompatActivity(), CallSessionHolder.Listener {
 
@@ -51,7 +48,7 @@ class CallActivity : AppCompatActivity(), CallSessionHolder.Listener {
 
         val roomName = intent.getStringExtra(EXTRA_ROOM_NAME).orEmpty()
         val userName = intent.getStringExtra(EXTRA_USER_NAME).orEmpty()
-        CleanupLogger.log("CallActivity joining room=\"$roomName\" user=\"$userName\"")
+        LifecycleLogger.log("CallActivity joining room=\"$roomName\" user=\"$userName\"")
 
         publisherContainer = findViewById(R.id.publisher_container)
         subscriberContainer = findViewById(R.id.subscriber_container)
@@ -92,20 +89,14 @@ class CallActivity : AppCompatActivity(), CallSessionHolder.Listener {
     override fun onDestroy() {
         logLifecycle("onDestroy")
         CallSessionHolder.setListener(null)
-        /*
-         * Layer 1 of the layered disconnect design: a normal, explicit
-         * exit. Only disconnect here when this Activity instance is really
-         * going away (isFinishing) and not merely being recreated for
-         * a configuration change (isChangingConfigurations) - rotating the
-         * device must never tear down a live call. Flip the
-         * "Disconnect in onDestroy()" switch off on the Join screen to see
-         * this guard skipped entirely and rely only on End Call /
-         * onTaskRemoved.
-         */
-        if (CleanupSettings.isDisconnectOnDestroyEnabled(this) && isFinishing && !isChangingConfigurations) {
+        // Only disconnect on a real exit (isFinishing), not a config change
+        // (isChangingConfigurations) - rotation must never kill a live call. Turn off
+        // "Disconnect in onDestroy()" on the Join screen to rely on End Call /
+        // onTaskRemoved instead.
+        if (LifecycleSettings.isDisconnectOnDestroyEnabled(this) && isFinishing && !isChangingConfigurations) {
             CallSessionHolder.disconnectOnce(DisconnectReason.ACTIVITY_FINISHING)
         } else {
-            CleanupLogger.log(
+            LifecycleLogger.log(
                 "onDestroy: not disconnecting (isFinishing=$isFinishing, " +
                     "isChangingConfigurations=$isChangingConfigurations)"
             )
@@ -114,7 +105,7 @@ class CallActivity : AppCompatActivity(), CallSessionHolder.Listener {
     }
 
     private fun logLifecycle(name: String) {
-        CleanupLogger.log(
+        LifecycleLogger.log(
             "CallActivity $name isFinishing=$isFinishing isChangingConfigurations=$isChangingConfigurations"
         )
     }
@@ -185,8 +176,7 @@ class CallActivity : AppCompatActivity(), CallSessionHolder.Listener {
     }
 
     override fun onStateChanged(state: ConnectionState) {
-        // No UI reaction needed for this sample; state transitions are already visible
-        // in the debug panel via CleanupLogger.
+        // State transitions are already visible in the debug panel via LifecycleLogger.
     }
 
     override fun onPublisherReady(publisher: Publisher) {

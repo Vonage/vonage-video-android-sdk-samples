@@ -1,12 +1,8 @@
-package com.tokbox.sample.basicvideochatgracefulteardown.cleanup
+package com.tokbox.sample.basicvideochatgracefulteardown.lifecycle
 
 import com.tokbox.sample.basicvideochatgracefulteardown.CallSessionHolder
 
-/**
- * Why [CallSessionHolder.disconnectOnce] was called. Logged with every call
- * so the debug panel (and Logcat under tag CLEANUP) can show which layer of
- * the disconnect design actually produced the disconnect.
- */
+/** Why [CallSessionHolder.disconnectOnce] was called, logged for the debug panel. */
 enum class DisconnectReason {
     /** The user tapped End Call. */
     USER_ACTION,
@@ -14,7 +10,7 @@ enum class DisconnectReason {
     /** CallActivity#onDestroy, gated on isFinishing && !isChangingConfigurations. */
     ACTIVITY_FINISHING,
 
-    /** SessionCleanupService#onTaskRemoved: the task was swiped from Recents. */
+    /** SessionLifecycleService#onTaskRemoved: the task was swiped from Recents. */
     TASK_REMOVED,
 
     /** The SDK reported the session was closed from the server side. */

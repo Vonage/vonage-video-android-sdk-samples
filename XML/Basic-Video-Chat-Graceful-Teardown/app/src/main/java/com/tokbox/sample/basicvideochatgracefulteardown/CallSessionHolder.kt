@@ -13,40 +13,26 @@ import com.opentok.android.Session
 import com.opentok.android.Stream
 import com.opentok.android.Subscriber
 import com.opentok.android.SubscriberKit
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.CleanupLogger
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.CleanupSettings
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.DisconnectReason
-import com.tokbox.sample.basicvideochatgracefulteardown.cleanup.SessionCleanupService
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleLogger
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleSettings
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.DisconnectReason
+import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.SessionLifecycleService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** [CallSessionHolder]'s state machine. Observed through [CallSessionHolder.Listener]. */
+/** State machine for [CallSessionHolder], observed through [CallSessionHolder.Listener]. */
 enum class ConnectionState { IDLE, CONNECTING, CONNECTED, DISCONNECTING, DISCONNECTED }
 
 /**
- * Process-scoped owner of the single active call [Session].
+ * Process-scoped owner of the single active call [Session], so the session survives
+ * Activity recreation and [SessionLifecycleService.onTaskRemoved] can still reach it.
+ * [disconnectOnce] is idempotent: whichever caller gets there first, the normal exit
+ * path (CallActivity) or the swipe path (SessionLifecycleService), does the work; the
+ * other is a no-op.
  *
- * This is the piece that, in a real SDK, would ship inside the library
- * itself. It exists so that:
- *
- *  - the session is not tied to any one Activity, Fragment, ViewModel or
- *    Composable, and survives rotation/navigation unaffected,
- *  - [SessionCleanupService.onTaskRemoved] has something stable to call into
- *    even if the Activity that started the call has already been destroyed,
- *  - disconnect is idempotent, so the normal exit path (CallActivity) and
- *    the swipe path (SessionCleanupService) can both call it safely and only
- *    one of them actually does the work.
- *
- * Never holds an Activity or View reference. UI attaches [publisher]'s and
- * [subscriber]'s renderer views and detaches them; it does not own them.
- *
- * This class lives in the app's root package, not under `cleanup/`, because
- * its job is owning and running the video call session - connect, publish,
- * subscribe - not tearing it down. Only the piece of it that is actually
- * about teardown, [disconnectOnce], reaches into `cleanup/` (for
- * [CleanupLogger], [CleanupSettings], [DisconnectReason] and
- * [SessionCleanupService]).
+ * Holds no Activity or View reference; the UI attaches/detaches the [publisher] and
+ * [subscriber] renderer views but does not own them.
  */
 object CallSessionHolder {
 
@@ -86,7 +72,7 @@ object CallSessionHolder {
     @Synchronized
     fun connect(context: Context, apiKey: String, sessionId: String, token: String) {
         if (session != null) {
-            CleanupLogger.log("CallSessionHolder.connect ignored, a session is already active")
+            LifecycleLogger.log("CallSessionHolder.connect ignored, a session is already active")
             return
         }
         appContext = context.applicationContext
@@ -96,10 +82,9 @@ object CallSessionHolder {
             it.setSessionListener(sessionListener)
             it.connect(token)
         }
-        // Started from the same user action (tapping Join) that is connecting the call, so the
-        // app is guaranteed to be in the foreground here, avoiding the Android 12+
-        // background-start restriction on services.
-        startCleanupService()
+        // Started from the Join tap, so the app is guaranteed to be in the foreground
+        // here, avoiding the Android 12+ background-start restriction on services.
+        startLifecycleService()
     }
 
     fun onActivityPause() {
@@ -111,40 +96,37 @@ object CallSessionHolder {
     }
 
     /**
-     * Idempotent, thread-safe disconnect. Safe to call from any thread
-     * (including [SessionCleanupService.onTaskRemoved], which runs on the
-     * main thread), any number of times, and when no session exists.
-     *
-     * Returns true if this call is the one that performed the disconnect
-     * (the "winner"), false if a disconnect was already in progress or
-     * already done (logged as "skipped").
+     * Thread-safe, idempotent disconnect. Returns true if this call performed the
+     * disconnect, false if one was already in progress or done.
      */
     @Synchronized
     fun disconnectOnce(reason: DisconnectReason): Boolean {
         if (!disconnectStarted.compareAndSet(false, true)) {
-            CleanupLogger.log("disconnectOnce($reason) skipped, already disconnecting or disconnected")
+            LifecycleLogger.log("disconnectOnce($reason) skipped, already disconnecting or disconnected")
             return false
         }
 
-        CleanupLogger.log("disconnectOnce($reason) WINNER, sending leave and closing the signaling socket")
+        // Without a clean disconnect, the server's auto-reconnection grace period can
+        // keep this client's connection looking "alive" to other participants for up to
+        // 30s before it times out:
+        // https://api.support.vonage.com/hc/en-us/articles/6646227389980-What-should-I-do-if-a-session-is-disconnected
+        LifecycleLogger.log("disconnectOnce($reason) WINNER, sending leave and closing the signaling socket")
         setState(ConnectionState.DISCONNECTING)
 
         val activeSession = session
         if (activeSession == null) {
-            CleanupLogger.log("disconnectOnce($reason) no-op, no active session")
+            LifecycleLogger.log("disconnectOnce($reason) no-op, no active session")
             finishDisconnect()
             return true
         }
 
-        // onTaskRemoved runs on the main thread and the process can be killed shortly after it
-        // returns, so this work must stay minimal and bounded. We wait briefly for the SDK to
-        // report onDisconnected purely so the log can show whether the goodbye was actually
-        // sent, but we never block longer than DISCONNECT_WAIT_MS to avoid risking an ANR.
+        // onTaskRemoved can be followed shortly by process death, so wait briefly for
+        // onDisconnected (for the log) but never block past DISCONNECT_WAIT_MS.
         val latch = CountDownLatch(1)
         disconnectLatch = latch
         activeSession.disconnect()
         val confirmed = latch.await(DISCONNECT_WAIT_MS, TimeUnit.MILLISECONDS)
-        CleanupLogger.log(
+        LifecycleLogger.log(
             "disconnectOnce($reason) session.disconnect() returned, onDisconnected " +
                 if (confirmed) {
                     "confirmed within ${DISCONNECT_WAIT_MS}ms"
@@ -167,7 +149,7 @@ object CallSessionHolder {
     }
 
     private fun finishDisconnect() {
-        stopCleanupService()
+        stopLifecycleService()
         session = null
         publisher = null
         subscriber = null
@@ -176,45 +158,45 @@ object CallSessionHolder {
 
     private fun setState(newState: ConnectionState) {
         state = newState
-        CleanupLogger.log("CallSessionHolder state -> $newState")
+        LifecycleLogger.log("CallSessionHolder state -> $newState")
         val l = listener
         if (l != null) {
             mainHandler.post { l.onStateChanged(newState) }
         }
     }
 
-    private fun startCleanupService() {
+    private fun startLifecycleService() {
         val context = appContext ?: return
-        val intent = Intent(context, SessionCleanupService::class.java)
+        val intent = Intent(context, SessionLifecycleService::class.java)
         try {
-            if (CleanupSettings.isForegroundServiceEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (LifecycleSettings.isForegroundServiceEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
                 context.startService(intent)
             }
-            CleanupLogger.log("SessionCleanupService start requested")
+            LifecycleLogger.log("SessionLifecycleService start requested")
         } catch (e: Exception) {
-            CleanupLogger.log("Failed to start SessionCleanupService: ${e.message}")
+            LifecycleLogger.log("Failed to start SessionLifecycleService: ${e.message}")
         }
     }
 
-    private fun stopCleanupService() {
+    private fun stopLifecycleService() {
         val context = appContext ?: return
-        context.stopService(Intent(context, SessionCleanupService::class.java))
-        CleanupLogger.log("SessionCleanupService stop requested")
+        context.stopService(Intent(context, SessionLifecycleService::class.java))
+        LifecycleLogger.log("SessionLifecycleService stop requested")
     }
 
     private val publisherListener = object : PublisherKit.PublisherListener {
         override fun onStreamCreated(publisherKit: PublisherKit, stream: Stream) {
-            CleanupLogger.log("Publisher onStreamCreated ${stream.streamId}")
+            LifecycleLogger.log("Publisher onStreamCreated ${stream.streamId}")
         }
 
         override fun onStreamDestroyed(publisherKit: PublisherKit, stream: Stream) {
-            CleanupLogger.log("Publisher onStreamDestroyed ${stream.streamId}")
+            LifecycleLogger.log("Publisher onStreamDestroyed ${stream.streamId}")
         }
 
         override fun onError(publisherKit: PublisherKit, error: OpentokError) {
-            CleanupLogger.log("Publisher onError ${error.message}")
+            LifecycleLogger.log("Publisher onError ${error.message}")
             val l = listener
             if (l != null) mainHandler.post { l.onError("Publisher error: ${error.message}") }
         }
@@ -222,21 +204,21 @@ object CallSessionHolder {
 
     private val subscriberListener = object : SubscriberKit.SubscriberListener {
         override fun onConnected(subscriberKit: SubscriberKit) {
-            CleanupLogger.log("Subscriber onConnected ${subscriberKit.stream?.streamId}")
+            LifecycleLogger.log("Subscriber onConnected ${subscriberKit.stream?.streamId}")
         }
 
         override fun onDisconnected(subscriberKit: SubscriberKit) {
-            CleanupLogger.log("Subscriber onDisconnected ${subscriberKit.stream?.streamId}")
+            LifecycleLogger.log("Subscriber onDisconnected ${subscriberKit.stream?.streamId}")
         }
 
         override fun onError(subscriberKit: SubscriberKit, error: OpentokError) {
-            CleanupLogger.log("Subscriber onError ${error.message}")
+            LifecycleLogger.log("Subscriber onError ${error.message}")
         }
     }
 
     private val sessionListener = object : Session.SessionListener {
         override fun onConnected(session: Session) {
-            CleanupLogger.log("Session onConnected ${session.sessionId}")
+            LifecycleLogger.log("Session onConnected ${session.sessionId}")
             setState(ConnectionState.CONNECTED)
             val context = appContext ?: return
             val createdPublisher = Publisher.Builder(context).build().also {
@@ -250,13 +232,13 @@ object CallSessionHolder {
         }
 
         override fun onDisconnected(session: Session) {
-            CleanupLogger.log("Session onDisconnected")
+            LifecycleLogger.log("Session onDisconnected")
             disconnectLatch?.countDown()
             disconnectLatch = null
         }
 
         override fun onStreamReceived(session: Session, stream: Stream) {
-            CleanupLogger.log("Session onStreamReceived ${stream.streamId}")
+            LifecycleLogger.log("Session onStreamReceived ${stream.streamId}")
             if (subscriber == null) {
                 val context = appContext ?: return
                 val createdSubscriber = Subscriber.Builder(context, stream).build().also {
@@ -271,14 +253,14 @@ object CallSessionHolder {
         }
 
         override fun onStreamDropped(session: Session, stream: Stream) {
-            CleanupLogger.log("Session onStreamDropped ${stream.streamId}")
+            LifecycleLogger.log("Session onStreamDropped ${stream.streamId}")
             subscriber = null
             val l = listener
             if (l != null) mainHandler.post { l.onStreamDropped(stream) }
         }
 
         override fun onError(session: Session, error: OpentokError) {
-            CleanupLogger.log("Session onError ${error.message}")
+            LifecycleLogger.log("Session onError ${error.message}")
             val l = listener
             if (l != null) mainHandler.post { l.onError("Session error: ${error.message}") }
         }

@@ -1,4 +1,4 @@
-package com.tokbox.sample.basicvideochatgracefulteardown.cleanup
+package com.tokbox.sample.basicvideochatgracefulteardown.lifecycle
 
 import android.content.Context
 import android.os.Process
@@ -10,35 +10,16 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Single sink for every lifecycle/disconnect event this sample cares about.
- *
- * Every line goes to:
- *  - Logcat under tag [TAG], so it can be captured with `adb logcat -s CLEANUP`
- *    even if the debug panel was never opened,
- *  - an in-memory list, for the debug panel while the process is alive,
- *  - a small file in app-private storage, appended to synchronously so a
- *    line written from `onTaskRemoved` right before the process is killed is
- *    not lost, and so the debug panel can show what happened on the *previous*
- *    run after the app is relaunched (a swipe test is otherwise unobservable).
- *
- * Why not just `Log.d(TAG, ...)`?
- *
- * Logcat is a system-wide buffer, so it alone would be enough for
- * `adb logcat -s CLEANUP` to show every line, including the one logged
- * right before a swipe kills the process. It is not enough for the in-app
- * Debug Log screen, which is the whole point of this sample: an app cannot
- * read back its own Logcat output, because `READ_LOGS` has not been
- * grantable to normal apps since Android 4.1. So the only way for this
- * sample to show "what happened right before the last swipe" *on-device*,
- * without `adb`, is to have written it to a file first, synchronously,
- * before `onTaskRemoved` returns and the process can die mid-write. That
- * disk write, plus the live in-memory feed the Debug Log screen subscribes
- * to while the process is alive, is what `Log.d` alone cannot provide.
+ * Logs every lifecycle/disconnect event this sample cares about to Logcat (tag [TAG],
+ * `adb logcat -s LIFECYCLE`), an in-memory list for the Debug Log screen, and a file in
+ * app-private storage. The file write is synchronous because `onTaskRemoved` can be
+ * followed by process death, and an app cannot read back its own Logcat output, so
+ * the file is what lets the Debug Log screen show the previous run after a swipe test.
  */
-object CleanupLogger {
+object LifecycleLogger {
 
-    private const val TAG = "CLEANUP"
-    private const val LOG_FILE_NAME = "cleanup_log.txt"
+    private const val TAG = "LIFECYCLE"
+    private const val LOG_FILE_NAME = "lifecycle_log.txt"
 
     private val startTime = SystemClock.elapsedRealtime()
     private val entries = CopyOnWriteArrayList<String>()

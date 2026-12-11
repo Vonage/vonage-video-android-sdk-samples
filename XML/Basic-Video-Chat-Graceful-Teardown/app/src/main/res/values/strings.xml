@@ -20,13 +20,12 @@
     <string name="clear_log">Clear Log</string>
 
     <string name="settings_title">Demo settings</string>
-    <string name="label_fix_enabled">Fix enabled (disconnect on task removed)</string>
     <string name="label_disconnect_on_destroy">Disconnect in onDestroy() (gated)</string>
-    <string name="label_foreground_service">Run cleanup as foreground service</string>
+    <string name="label_foreground_service">Run lifecycle service as foreground service</string>
 
-    <string name="debug_log_instructions">Lifecycle and disconnect events, also written to Logcat under tag CLEANUP (adb logcat -s CLEANUP) and persisted to a file so they survive a process death, e.g. right after swiping the app away.</string>
+    <string name="debug_log_instructions">Lifecycle and disconnect events, also written to Logcat under tag LIFECYCLE (adb logcat -s LIFECYCLE) and persisted to a file so they survive a process death, e.g. right after swiping the app away.</string>
 
-    <string name="cleanup_notification_title">Call cleanup active</string>
-    <string name="cleanup_notification_text">Keeping the call cleanup service alive for this demo.</string>
+    <string name="lifecycle_notification_title">Call lifecycle service active</string>
+    <string name="lifecycle_notification_text">Keeping the call lifecycle service alive for this demo.</string>
 
 </resources>

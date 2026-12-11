@@ -8,7 +8,7 @@ publisher/subscriber, and freeing memory - requires the session to be
 disconnected explicitly. The best-suited hook for that is
 `Service.onTaskRemoved()`, not `Activity.onDestroy()`.
 
-The fix uses a process-scoped session holder plus a small cleanup `Service`
+The fix uses a process-scoped session holder plus a small lifecycle `Service`
 hooking `Service.onTaskRemoved()` - the callback Android fires specifically
 when a task is removed from Recents - instead of relying on
 `Activity.onDestroy()` alone. See [Concepts: onDestroy() vs
@@ -20,7 +20,7 @@ Main features:
   other samples in this repository.
 * `CallSessionHolder`: a process-scoped, idempotent session owner,
   independent of any Activity.
-* `SessionCleanupService`: hooks `onTaskRemoved()` and calls
+* `SessionLifecycleService`: hooks `onTaskRemoved()` and calls
   `CallSessionHolder.disconnectOnce(TASK_REMOVED)`.
 * A gated, correct `Activity.onDestroy()` handler for normal exits
   (`isFinishing && !isChangingConfigurations`), so rotation never disconnects
@@ -28,8 +28,9 @@ Main features:
 * A debug panel with a live, Logcat-mirrored, disk-persisted event log, so a
   swipe test (which kills the process you're inspecting) can still be read
   after the fact.
-* Demo switches to turn the fix on/off, toggle the `onDestroy()` path, and
-  run the cleanup service as plain vs. foreground.
+* Demo switches to toggle the `onDestroy()` path, and run the lifecycle
+  service as plain vs. foreground. `onTaskRemoved()` always disconnects and
+  is not gated by a switch.
 
 ## Configure the app
 
@@ -60,23 +61,23 @@ CallActivity / JoinActivity (UI only)
         v
 CallSessionHolder (process-scoped, owns the Session, idempotent disconnect)
         |
-        +--> starts/stops --> SessionCleanupService (onTaskRemoved hook)
+        +--> starts/stops --> SessionLifecycleService (onTaskRemoved hook)
         |
         v
 Session.connect() / .disconnect()  (Vonage/OpenTok SDK)
 ```
 
-- `CallSessionHolder` (`cleanup/CallSessionHolder.kt`) is the single owner
+- `CallSessionHolder` (`CallSessionHolder.kt`) is the single owner
   of the `Session`, `Publisher`, and `Subscriber`. Activities only observe
   it through a listener interface; they never hold the session directly, so
   rotation and navigation cannot affect it.
-- `SessionCleanupService` (`cleanup/SessionCleanupService.kt`) is started
+- `SessionLifecycleService` (`lifecycle/SessionLifecycleService.kt`) is started
   when `connect()` is called and stopped once disconnect completes. Its
   only real job is `onTaskRemoved()`.
 - `disconnectOnce(reason: DisconnectReason)` is guarded by an atomic flag:
   whichever of "explicit exit" or "swipe" calls it first does the work; the
   other is logged as skipped.
-- `CleanupLogger` writes every event to Logcat (tag `CLEANUP`), an in-memory
+- `LifecycleLogger` writes every event to Logcat (tag `LIFECYCLE`), an in-memory
   list, and a small file in app-private storage (flushed synchronously),
   so a line logged right before the process is killed by a swipe is not
   lost, and can be read on the next launch via the Debug Log screen.
@@ -172,9 +173,12 @@ intents, not own the session lifecycle.
 
 | Switch | Default | Effect |
 | --- | --- | --- |
-| Fix enabled | On | Turns `SessionCleanupService.onTaskRemoved()` calling `disconnectOnce()` on/off. Off reproduces the original bug. |
-| Disconnect in onDestroy() | On | Turns the gated `onDestroy()` disconnect on/off, independent of the fix above. |
-| Run cleanup as foreground service | Off | Promotes `SessionCleanupService` to a foreground service (notification, `specialUse` type) instead of a plain started service. |
+| Disconnect in onDestroy() | On | Turns the gated `onDestroy()` disconnect on/off, independent of `onTaskRemoved()` below. |
+| Run lifecycle service as foreground service | Off | Promotes `SessionLifecycleService` to a foreground service (notification, `specialUse` type) instead of a plain started service. |
+
+`SessionLifecycleService.onTaskRemoved()` always calls `disconnectOnce()` -
+it is not gated by a switch, since the swipe-from-Recents disconnect is the
+whole point of this sample and isn't meant to be turned off.
 
 ## Debug panel
 
@@ -184,21 +188,112 @@ test, since the process you just swiped is gone by the time you look) and
 then keeps appending live. Everything is also on Logcat:
 
 ```bash
-adb logcat -s CLEANUP
+adb logcat -s LIFECYCLE
 ```
 
 ## Testing
 
+Watch the lifecycle log live while you exercise each scenario below:
+
 ```bash
-adb logcat -s CLEANUP
-adb shell dumpsys activity services com.tokbox.sample.basicvideochatgracefulteardown
-adb shell am force-stop com.tokbox.sample.basicvideochatgracefulteardown
-adb shell am kill com.tokbox.sample.basicvideochatgracefulteardown
+adb logcat -s LIFECYCLE
 ```
 
 The acceptance measure is server-side timing (participant-left, or a
 dependent feature like captions actually stopping), not just the client
-log.
+log - the log is for diagnosing what the client did and why, not for
+proving the server saw it.
+
+### Scenario 1: Rotation must NOT disconnect
+
+Steps: join a call, then rotate the device/emulator.
+
+Expected log:
+```
+CallActivity onPause isFinishing=false isChangingConfigurations=true
+CallActivity onStop isFinishing=false isChangingConfigurations=true
+CallActivity onDestroy isFinishing=false isChangingConfigurations=true
+onDestroy: not disconnecting (isFinishing=false, isChangingConfigurations=true)
+CallActivity onCreate isFinishing=false isChangingConfigurations=false
+CallSessionHolder.connect ignored, a session is already active
+```
+`onDestroy()` fires (Android recreates the Activity for the config change),
+but the `isChangingConfigurations` gate blocks the disconnect, and the
+recreated Activity finds `CallSessionHolder` already holding the live
+session instead of starting a second one. No `disconnectOnce(...)` line
+should appear anywhere in this sequence, and the call stays up.
+
+### Scenario 2: Normal exit (End Call button)
+
+Steps: join a call, tap **End Call**.
+
+Expected log:
+```
+disconnectOnce(USER_ACTION) WINNER, sending leave and closing the signaling socket
+CallSessionHolder state -> DISCONNECTING
+disconnectOnce(USER_ACTION) session.disconnect() returned, onDisconnected confirmed within 500ms
+SessionLifecycleService stop requested
+CallSessionHolder state -> DISCONNECTED
+CallActivity onPause isFinishing=true isChangingConfigurations=false
+CallActivity onStop isFinishing=true isChangingConfigurations=false
+CallActivity onDestroy isFinishing=true isChangingConfigurations=false
+disconnectOnce(ACTIVITY_FINISHING) skipped, already disconnecting or disconnected
+```
+`USER_ACTION` wins the disconnect race. The subsequent `onDestroy()` gate
+also qualifies (`isFinishing=true`, `isChangingConfigurations=false`) and
+calls `disconnectOnce()` again, but the idempotent guard logs it as
+`skipped` instead of disconnecting a second time. Exactly one `WINNER`
+line should appear per call.
+
+### Scenario 3: Swipe from Recents (onTaskRemoved)
+
+Steps: join a call, go to the Home screen (don't tap End Call), open
+Recents, and swipe the app's card away.
+
+On an emulator/device where you can't swipe directly, simulate task
+removal from a shell instead (find the task id first):
+```bash
+adb shell am stack list | grep basicvideochatgracefulteardown
+adb shell am stack remove <taskId>
+```
+(`am stack remove` is the command available on recent Android/emulator
+builds; some OS versions use `am remove-task <taskId>` instead.)
+
+Expected log:
+```
+CallActivity onPause isFinishing=true isChangingConfigurations=false
+onTaskRemoved pid=<pid> elapsedRealtime=<ms>ms
+disconnectOnce(TASK_REMOVED) WINNER, sending leave and closing the signaling socket
+CallSessionHolder state -> DISCONNECTING
+disconnectOnce(TASK_REMOVED) session.disconnect() returned, onDisconnected confirmed within 500ms (or NOT confirmed, if the process dies first)
+SessionLifecycleService stop requested
+CallSessionHolder state -> DISCONNECTED
+SessionLifecycleService onDestroy pid=<pid>
+```
+The detail to verify is that `CallActivity.onDestroy()` is **not required**
+for this to work: it's common for only `onPause`/`onStop` to run (or
+nothing at all) before the process is reclaimed, yet `onTaskRemoved()`
+still fires and `disconnectOnce(TASK_REMOVED)` still runs. Confirm with
+`dumpsys` that the service is gone afterward:
+```bash
+adb shell dumpsys activity services com.tokbox.sample.basicvideochatgracefulteardown
+```
+This should return no `ServiceRecord` for `SessionLifecycleService` once
+the log shows `SessionLifecycleService onDestroy`.
+
+### Scenario 4: Force Stop / process kill (no client hook fires)
+
+Steps:
+```bash
+adb shell am force-stop com.tokbox.sample.basicvideochatgracefulteardown
+adb shell am kill com.tokbox.sample.basicvideochatgracefulteardown
+```
+
+Expected log: **nothing.** Neither `onTaskRemoved`, nor `onDestroy`, nor
+any `disconnectOnce(...)` line is logged, because the process is killed
+outright with no callback. This confirms the [Known
+limitations](#known-limitations) below: these paths are only covered by a
+server-side heartbeat/timeout, not by any client code in this sample.
 
 ## Known limitations
 
