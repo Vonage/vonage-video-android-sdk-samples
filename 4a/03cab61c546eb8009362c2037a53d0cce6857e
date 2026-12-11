@@ -1,0 +1,36 @@
+XML/Basic-Video-Chat-Graceful-Teardown/README.md
+  h_cd1385959583cb 11,23,31-33,64,70,74,80,176-181,191,196-277,280-287,292-296
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/AndroidManifest.xml
+  h_cd1385959583cb 35,47-51,54,60
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/CallSessionHolder.kt
+  h_cd1385959583cb 16-19,24,28-32,34-35,75,85-87,99-100,105,109-113,118,123-124,129,152,161,168,170,172,177,179,183,185-186,191,195,199,207,211,215,221,235,241,256,263
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/SampleApplication.kt
+  h_cd1385959583cb 5,7,12-13
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/lifecycle/DisconnectReason.kt
+  h_cd1385959583cb 1,5,13
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/lifecycle/LifecycleLogger.kt
+  h_cd1385959583cb 1,13-17,19,21-22
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/lifecycle/LifecycleSettings.kt
+  h_cd1385959583cb 1,6-9,11,13,28
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/lifecycle/SessionLifecycleService.kt
+  h_cd1385959583cb 1,18-21,23,27,33-34,37-38,44-45,51,59-60,71,73,89-90
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/ui/CallActivity.kt
+  h_cd1385959583cb 17-19,31-33,51,92-96,99,108,179
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/ui/DebugLogActivity.kt
+  h_cd1385959583cb 10,13-15,36,43,47,52-53
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/ui/JoinActivity.kt
+  h_cd1385959583cb 15,19-20,38-39,43-44
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/res/values/strings.xml
+  h_cd1385959583cb 24,26,28-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4a03cab61c546eb8009362c2037a53d0cce6857e",
+  "prompts": {},
+  "humans": {
+    "h_cd1385959583cb": {
+      "author": "Goncalo Mendes <goncalo.mendes@vonage.com>"
+    }
+  }
+}
