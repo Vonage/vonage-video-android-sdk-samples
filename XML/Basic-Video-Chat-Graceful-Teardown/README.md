@@ -85,6 +85,11 @@ Session.connect() / .disconnect()  (Vonage/OpenTok SDK)
 See [Concepts: onDestroy() vs onTaskRemoved()](#concepts-ondestroy-vs-ontaskremoved)
 below for why this hook, and not `Activity.onDestroy()` alone.
 
+Already have a simpler app shaped like
+[`Basic-Video-Chat`](../Basic-Video-Chat) (one Activity owning the
+`Session` directly) and just want the minimal patch instead of this whole
+sample? See [tutorial_graceful_disconnect.md](tutorial_graceful_disconnect.md).
+
 ## Concepts: onDestroy() vs onTaskRemoved()
 
 ### `Activity.onDestroy()` answers the wrong question
@@ -304,6 +309,7 @@ heartbeat/timeout backstop.
 
 ## Further Reading
 
+* [tutorial_graceful_disconnect.md](tutorial_graceful_disconnect.md) - a minimal, step-by-step patch for adding this sample's `onTaskRemoved()` fix to a simpler, single-Activity app like [`Basic-Video-Chat`](../Basic-Video-Chat)
 * Review [other sample projects](../)
 * Read more about [Vonage Android SDK](https://developer.vonage.com/en/video/client-sdks/android/overview)
 * Read more about [foreground services](https://developer.android.com/develop/background-work/services/fgs) and the [`Basic-Video-Chat-With-ForegroundServices`](../Basic-Video-Chat-With-ForegroundServices) sample
