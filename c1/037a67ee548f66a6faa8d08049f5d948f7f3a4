@@ -1,0 +1,78 @@
+README.md
+  h_cd1385959583cb 35
+XML/Basic-Video-Chat-Graceful-Teardown/.gitignore
+  h_cd1385959583cb 1-15
+XML/Basic-Video-Chat-Graceful-Teardown/README.md
+  h_cd1385959583cb 1-214
+XML/Basic-Video-Chat-Graceful-Teardown/app/.gitignore
+  h_cd1385959583cb 1-4
+XML/Basic-Video-Chat-Graceful-Teardown/app/build.gradle
+  h_cd1385959583cb 1-44
+XML/Basic-Video-Chat-Graceful-Teardown/app/proguard-rules.pro
+  h_cd1385959583cb 1-6
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/AndroidManifest.xml
+  h_cd1385959583cb 1-80
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/CallSessionHolder.kt
+  h_cd1385959583cb 1-286
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/OpenTokConfig.kt
+  h_cd1385959583cb 1-33
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/SampleApplication.kt
+  h_cd1385959583cb 1-19
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/ServerConfig.kt
+  h_cd1385959583cb 1-35
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/cleanup/CleanupLogger.kt
+  h_cd1385959583cb 1-106
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/cleanup/CleanupSettings.kt
+  h_cd1385959583cb 1-47
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/cleanup/DisconnectReason.kt
+  h_cd1385959583cb 1-25
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/cleanup/SessionCleanupService.kt
+  h_cd1385959583cb 1-110
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/network/APIService.kt
+  h_cd1385959583cb 1-10
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/network/EmptyCallback.kt
+  h_cd1385959583cb 1-11
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/network/GetSessionResponse.kt
+  h_cd1385959583cb 1-15
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/ui/CallActivity.kt
+  h_cd1385959583cb 1-220
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/ui/DebugLogActivity.kt
+  h_cd1385959583cb 1-68
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/ui/JoinActivity.kt
+  h_cd1385959583cb 1-102
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/res/drawable/ic_launcher_foreground.xml
+  h_cd1385959583cb 1-30
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/res/layout/activity_call.xml
+  h_cd1385959583cb 1-70
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/res/layout/activity_debug_log.xml
+  h_cd1385959583cb 1-38
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/res/layout/activity_join.xml
+  h_cd1385959583cb 1-105
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/res/values/strings.xml
+  h_cd1385959583cb 1-32
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/res/values/styles.xml
+  h_cd1385959583cb 1-8
+XML/Basic-Video-Chat-Graceful-Teardown/build.gradle
+  h_cd1385959583cb 1-9
+XML/Basic-Video-Chat-Graceful-Teardown/gradle.properties
+  h_cd1385959583cb 1-20
+XML/Basic-Video-Chat-Graceful-Teardown/gradle/wrapper/gradle-wrapper.properties
+  h_cd1385959583cb 1-5
+XML/Basic-Video-Chat-Graceful-Teardown/gradlew
+  h_cd1385959583cb 1-164
+XML/Basic-Video-Chat-Graceful-Teardown/gradlew.bat
+  h_cd1385959583cb 1-90
+XML/Basic-Video-Chat-Graceful-Teardown/settings.gradle
+  h_cd1385959583cb 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c1037a67ee548f66a6faa8d08049f5d948f7f3a4",
+  "prompts": {},
+  "humans": {
+    "h_cd1385959583cb": {
+      "author": "Goncalo Mendes <goncalo.mendes@vonage.com>"
+    }
+  }
+}
