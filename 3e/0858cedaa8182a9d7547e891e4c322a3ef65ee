@@ -1,0 +1,16 @@
+XML/Basic-Video-Chat-Graceful-Teardown/README.md
+  h_cd1385959583cb 88-92,312
+XML/Basic-Video-Chat-Graceful-Teardown/tutorial_graceful_disconnect.md
+  h_cd1385959583cb 1-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e0858cedaa8182a9d7547e891e4c322a3ef65ee",
+  "prompts": {},
+  "humans": {
+    "h_cd1385959583cb": {
+      "author": "Goncalo Mendes <goncalo.mendes@vonage.com>"
+    }
+  }
+}
