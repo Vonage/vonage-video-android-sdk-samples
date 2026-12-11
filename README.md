@@ -32,6 +32,7 @@ You can find various sample apps written with `Jetpack Compose` & `XML` based la
 - **Basic-Video-Chat-With-ForegroundServices** demonstrates how to setup foreground services in order to have a seamless user experience.
 - **Camera-Controls** demonstrates how to set the preferred torch/flashlight mode and zoom factor for the camera.
 - **Basic-Video-Chat-ConnectionService** shows how to use `ConnectionService` integration in Kotlin.
+- **Basic-Video-Chat-Graceful-Teardown** demonstrates how to reliably end a call when the user swipes the app away from Recents, using an SDK-owned session holder and a cleanup `Service` hooking `onTaskRemoved()`.
 
 ## Open project
 
