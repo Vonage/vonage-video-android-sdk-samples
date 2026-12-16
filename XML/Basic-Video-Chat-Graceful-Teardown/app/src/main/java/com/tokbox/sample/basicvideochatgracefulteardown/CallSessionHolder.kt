@@ -17,8 +17,6 @@ import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleLogge
 import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.LifecycleSettings
 import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.DisconnectReason
 import com.tokbox.sample.basicvideochatgracefulteardown.lifecycle.SessionLifecycleService
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** State machine for [CallSessionHolder], observed through [CallSessionHolder.Listener]. */
@@ -61,9 +59,19 @@ object CallSessionHolder {
     private var listener: Listener? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val disconnectStarted = AtomicBoolean(false)
+    private val disconnectFinished = AtomicBoolean(false)
 
-    @Volatile
-    private var disconnectLatch: CountDownLatch? = null
+    // onDisconnected normally arrives almost immediately on the main looper and runs
+    // this, but onTaskRemoved can be followed shortly by process death, so this is
+    // also scheduled as a timeout fallback. Both run on the main thread, so there is
+    // no race between them;
+    private val disconnectTimeoutRunnable = Runnable {
+        LifecycleLogger.log(
+            "disconnectOnce timeout fallback firing, onDisconnected NOT confirmed within ${DISCONNECT_WAIT_MS}ms " +
+                "(process may be killed before it arrives)"
+        )
+        finishDisconnect()
+    }
 
     fun setListener(l: Listener?) {
         listener = l
@@ -77,6 +85,7 @@ object CallSessionHolder {
         }
         appContext = context.applicationContext
         disconnectStarted.set(false)
+        disconnectFinished.set(false)
         setState(ConnectionState.CONNECTING)
         session = Session.Builder(appContext, apiKey, sessionId).build().also {
             it.setSessionListener(sessionListener)
@@ -120,28 +129,18 @@ object CallSessionHolder {
             return true
         }
 
-        // onTaskRemoved can be followed shortly by process death, so wait briefly for
-        // onDisconnected (for the log) but never block past DISCONNECT_WAIT_MS.
-        val latch = CountDownLatch(1)
-        disconnectLatch = latch
+        mainHandler.postDelayed(disconnectTimeoutRunnable, DISCONNECT_WAIT_MS)
         activeSession.disconnect()
-        val confirmed = latch.await(DISCONNECT_WAIT_MS, TimeUnit.MILLISECONDS)
-        LifecycleLogger.log(
-            "disconnectOnce($reason) session.disconnect() returned, onDisconnected " +
-                if (confirmed) {
-                    "confirmed within ${DISCONNECT_WAIT_MS}ms"
-                } else {
-                    "NOT confirmed within ${DISCONNECT_WAIT_MS}ms (process may be killed before it arrives)"
-                }
-        )
-        finishDisconnect()
+        LifecycleLogger.log("disconnectOnce($reason) session.disconnect() called, awaiting onDisconnected")
         return true
     }
 
     /** Allows a fresh call after the user leaves and returns to the Join screen. */
     @Synchronized
     fun reset() {
+        mainHandler.removeCallbacks(disconnectTimeoutRunnable)
         disconnectStarted.set(false)
+        disconnectFinished.set(false)
         session = null
         publisher = null
         subscriber = null
@@ -149,6 +148,11 @@ object CallSessionHolder {
     }
 
     private fun finishDisconnect() {
+        if (!disconnectFinished.compareAndSet(false, true)) {
+            // Already finished by the other of {onDisconnected, timeout fallback}.
+            return
+        }
+        mainHandler.removeCallbacks(disconnectTimeoutRunnable)
         stopLifecycleService()
         session = null
         publisher = null
@@ -232,9 +236,8 @@ object CallSessionHolder {
         }
 
         override fun onDisconnected(session: Session) {
-            LifecycleLogger.log("Session onDisconnected")
-            disconnectLatch?.countDown()
-            disconnectLatch = null
+            LifecycleLogger.log("Session onDisconnected, stopping service")
+            finishDisconnect()
         }
 
         override fun onStreamReceived(session: Session, stream: Stream) {

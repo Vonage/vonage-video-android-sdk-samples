@@ -179,7 +179,7 @@ intents, not own the session lifecycle.
 | Switch | Default | Effect |
 | --- | --- | --- |
 | Disconnect in onDestroy() | On | Turns the gated `onDestroy()` disconnect on/off, independent of `onTaskRemoved()` below. |
-| Run lifecycle service as foreground service | Off | Promotes `SessionLifecycleService` to a foreground service (notification, `specialUse` type) instead of a plain started service. |
+| Run lifecycle service as foreground service | Off | Promotes `SessionLifecycleService` to a foreground service (notification, `camera\|microphone` type) instead of a plain started service. |
 
 `SessionLifecycleService.onTaskRemoved()` always calls `disconnectOnce()` -
 it is not gated by a switch, since the swipe-from-Recents disconnect is the
@@ -236,7 +236,8 @@ Expected log:
 ```
 disconnectOnce(USER_ACTION) WINNER, sending leave and closing the signaling socket
 CallSessionHolder state -> DISCONNECTING
-disconnectOnce(USER_ACTION) session.disconnect() returned, onDisconnected confirmed within 500ms
+disconnectOnce(USER_ACTION) session.disconnect() called, awaiting onDisconnected
+Session onDisconnected, stopping service
 SessionLifecycleService stop requested
 CallSessionHolder state -> DISCONNECTED
 CallActivity onPause isFinishing=true isChangingConfigurations=false
@@ -244,11 +245,14 @@ CallActivity onStop isFinishing=true isChangingConfigurations=false
 CallActivity onDestroy isFinishing=true isChangingConfigurations=false
 disconnectOnce(ACTIVITY_FINISHING) skipped, already disconnecting or disconnected
 ```
-`USER_ACTION` wins the disconnect race. The subsequent `onDestroy()` gate
-also qualifies (`isFinishing=true`, `isChangingConfigurations=false`) and
-calls `disconnectOnce()` again, but the idempotent guard logs it as
-`skipped` instead of disconnecting a second time. Exactly one `WINNER`
-line should appear per call.
+`USER_ACTION` wins the disconnect race. `onDisconnected` arrives almost
+immediately on the main thread and drives the actual teardown (stopping
+the service, clearing state); a 500ms timeout fallback only fires if
+`onDisconnected` never arrives (see Scenario 3). The subsequent
+`onDestroy()` gate also qualifies (`isFinishing=true`,
+`isChangingConfigurations=false`) and calls `disconnectOnce()` again, but
+the idempotent guard logs it as `skipped` instead of disconnecting a
+second time. Exactly one `WINNER` line should appear per call.
 
 ### Scenario 3: Swipe from Recents (onTaskRemoved)
 
@@ -270,7 +274,8 @@ CallActivity onPause isFinishing=true isChangingConfigurations=false
 onTaskRemoved pid=<pid> elapsedRealtime=<ms>ms
 disconnectOnce(TASK_REMOVED) WINNER, sending leave and closing the signaling socket
 CallSessionHolder state -> DISCONNECTING
-disconnectOnce(TASK_REMOVED) session.disconnect() returned, onDisconnected confirmed within 500ms (or NOT confirmed, if the process dies first)
+disconnectOnce(TASK_REMOVED) session.disconnect() called, awaiting onDisconnected
+Session onDisconnected, stopping service
 SessionLifecycleService stop requested
 CallSessionHolder state -> DISCONNECTED
 SessionLifecycleService onDestroy pid=<pid>
@@ -278,7 +283,10 @@ SessionLifecycleService onDestroy pid=<pid>
 The detail to verify is that `CallActivity.onDestroy()` is **not required**
 for this to work: it's common for only `onPause`/`onStop` to run (or
 nothing at all) before the process is reclaimed, yet `onTaskRemoved()`
-still fires and `disconnectOnce(TASK_REMOVED)` still runs. Confirm with
+still fires and `disconnectOnce(TASK_REMOVED)` still runs. If the process
+is reclaimed before `onDisconnected` arrives, the 500ms timeout fallback
+runs instead, logging `disconnectOnce timeout fallback firing, onDisconnected
+NOT confirmed within 500ms` and stopping the service anyway. Confirm with
 `dumpsys` that the service is gone afterward:
 ```bash
 adb shell dumpsys activity services com.tokbox.sample.basicvideochatgracefulteardown

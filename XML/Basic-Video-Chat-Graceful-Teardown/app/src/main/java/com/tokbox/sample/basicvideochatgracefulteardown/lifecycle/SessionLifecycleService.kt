@@ -43,7 +43,6 @@ class SessionLifecycleService : Service() {
         val elapsedMs = SystemClock.elapsedRealtime()
         LifecycleLogger.log("onTaskRemoved pid=${Process.myPid()} elapsedRealtime=${elapsedMs}ms")
         CallSessionHolder.disconnectOnce(DisconnectReason.TASK_REMOVED)
-        stopSelf()
         super.onTaskRemoved(rootIntent)
     }
 
@@ -62,8 +61,8 @@ class SessionLifecycleService : Service() {
                 .setOngoing(true)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .build()
-            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             } else {
                 0
             }
