@@ -1,0 +1,20 @@
+XML/Basic-Video-Chat-Graceful-Teardown/README.md
+  h_cd1385959583cb 182,239-240,248-255,277-278,286-289
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/AndroidManifest.xml
+  h_cd1385959583cb 48
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/CallSessionHolder.kt
+  h_cd1385959583cb 62,64-74,88,132,134,141,143,151-155,239-240
+XML/Basic-Video-Chat-Graceful-Teardown/app/src/main/java/com/tokbox/sample/basicvideochatgracefulteardown/lifecycle/SessionLifecycleService.kt
+  h_cd1385959583cb 64-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "abef618740c10325357d36a64478a39113b474b3",
+  "prompts": {},
+  "humans": {
+    "h_cd1385959583cb": {
+      "author": "Goncalo Mendes <goncalo.mendes@vonage.com>"
+    }
+  }
+}
